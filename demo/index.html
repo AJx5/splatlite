@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>splatlite: video to 3D scene</title>
+<meta name="claude:search" content="A 3D viewer for a scene rebuilt from a short video with Gaussian splatting. Drag to orbit, scroll or pinch to zoom, replay the original camera path, limit the number of splats, or turn them into solid blobs to see how the picture is made. Teal page with a large 3D view. Also known as a splat viewer, photogrammetry or NeRF-style demo.">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#0f5e58,#08302d);--ink:#fff;--mut:light-dark(#cfe6e2,#a9ccc7);--pan:light-dark(#0b4a45,#0c403c);--acc:#ffc46b;--line:light-dark(#3b827c,#2a5a55)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+main{max-width:1160px;margin:auto;padding:24px 16px 50px}
+h1{font-size:clamp(32px,5.2vw,54px);font-weight:800;line-height:1.04;margin:0 0 8px;text-wrap:balance}h2{font-size:clamp(24px,3.3vw,34px);font-weight:800;line-height:1.1;margin:46px 0 8px;text-wrap:balance}
+p{max-width:66ch;margin:8px 0}
+#box{position:relative;margin:18px 0 12px;border-radius:14px;overflow:hidden;background:#000;aspect-ratio:16/10;max-height:74vh;width:100%}
+#gl{width:100%;height:100%;display:block;touch-action:none;cursor:grab}#gl:active{cursor:grabbing}
+#hud{position:absolute;left:12px;bottom:10px;font-size:15px;background:#000a;padding:3px 10px;border-radius:99px}
+.r{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center}
+button{font:600 17px Figtree,sans-serif;min-height:46px;padding:0 18px;border-radius:99px;border:2px solid var(--ink);background:none;color:var(--ink);cursor:pointer}button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#08302d}
+:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+label{display:flex;gap:12px;align-items:center;flex:1 1 260px}input[type=range]{flex:1;height:44px;accent-color:var(--acc)}
+.n{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin:18px 0}.n b{display:block;font-size:clamp(28px,4.4vw,44px);font-weight:800;line-height:1.1;color:var(--acc)}.n span{color:var(--mut);font-size:16px}
+img{display:block;width:100%;border-radius:10px}figure{margin:16px 0;max-width:760px}figcaption{display:grid;grid-template-columns:1fr 1fr;font-weight:600;padding-bottom:6px}
+.b{display:grid;grid-template-columns:15em minmax(0,1fr);gap:9px 14px;align-items:center;margin:16px 0}.b u{display:block;height:24px;background:var(--line);border-radius:0 5px 5px 0;text-decoration:none}.b .on u{background:var(--acc)}.b div{display:grid;grid-template-columns:minmax(0,1fr) 5em;gap:8px;align-items:center}
+ol{padding-left:22px;max-width:66ch}li{margin:9px 0}footer{color:var(--mut);margin-top:40px;font-size:16px}
+@media(max-width:700px){.n{grid-template-columns:1fr 1fr}.b{grid-template-columns:1fr;gap:2px}.b div{margin-bottom:10px}#box{aspect-ratio:4/4.4}}
+</style></head><body><main>
+<h1>A short video, rebuilt as a place you can move through</h1>
+<p>splatlite found where the camera was in each frame, then trained a cloud of soft colored blobs until it matched the video. No graphics card was used. Drag to look around, scroll or pinch to move closer.</p>
+<div id="box"><canvas id="gl" tabindex="0" aria-label="3D scene. Drag or use the arrow keys to orbit, plus and minus to zoom."></canvas><div id="hud"></div></div>
+<div class="r"><button id="path" aria-pressed="true">Follow the camera's path</button><button id="solid" aria-pressed="false">Show the blobs</button><label>Splats <input id="num" type="range" min="0" max="100" value="100"><span id="nn"></span></label></div>
+<h2>Views it never trained on still match</h2>
+<p>One frame in eight was kept out of training. Left is the real frame, right is the scene rendered from the same spot.</p>
+<figure><figcaption><span>Video frame</span><span>splatlite</span></figcaption><img src="compare.png" alt="Three held-out video frames beside the matching renders"></figure>
+<div class="n" id="n"></div>
+<h2>Growing the cloud where it is needed pays off</h2>
+<p>Picture quality on the held-out views, in decibels (PSNR, higher is better). Blobs that keep being pulled around are split or copied, and invisible ones are removed.</p>
+<div class="b" id="b"></div>
+<h2>How it works</h2><ol>
+<li>Take the sharpest frame from each stretch of video.</li>
+<li>Match details between frames to recover every camera position and a sparse set of 3D points, with the free tool COLMAP.</li>
+<li>Put a soft 3D blob on each point. Project the blobs onto the image and blend them front to back.</li>
+<li>Compare with the frame, work out how each blob's position, size, angle, color and opacity should change, and repeat a few thousand times.</li></ol>
+<footer>The test video is a ray-traced scene filmed with a virtual hand-held camera, because its true camera path is known and can be scored. The same command takes a real phone video; that has not been tried yet. Method: 3D Gaussian Splatting, Kerbl, Kopanas, Leimkühler and Drettakis (SIGGRAPH 2023). This is an independent implementation in C, PyTorch and WebGL.</footer>
+</main>
+<script src="shaders.js"></script><script src="scene.js"></script>
+<script>{
+const $=i=>document.getElementById(i),M=METRICS,hud=$("hud"),pct=(a,b)=>a/b*100;
+$("n").innerHTML=[[M.held_out.psnr.toFixed(1)+" dB","on views it never saw (SSIM "+M.held_out.ssim.toFixed(2)+")"],[M.splats.toLocaleString("en"),"splats, "+(M.splats*32/1e6).toFixed(1)+" MB"],[Math.round(M.history.at(-1).seconds/60*10)/10+" min","of training on 4 CPU cores"],[M.poses.rotation_error_deg.toFixed(2)+"°","average error in the recovered camera angles"]].map(([a,b])=>`<div><b>${a}</b><span>${b}</span></div>`).join("");
+const rows=[["Closest video frame, unchanged",M.nearest_photo.psnr],["COLMAP points before training",M.start.psnr],["Trained, fixed number of splats",M.fixed_cloud.psnr],["Trained, growing cloud",M.held_out.psnr,1]],mx=Math.max(...rows.map(r=>r[1]));
+$("b").innerHTML=rows.map(([n,v,on])=>`<span>${n}</span><div class="${on?"on":""}"><u style="width:${pct(v,mx)}%"></u><b>${v.toFixed(1)} dB</b></div>`).join("");
+
+const cv=$("gl"),gl=cv.getContext("webgl2",{antialias:false,alpha:false,powerPreference:"high-performance"});
+if(!gl)hud.textContent="This browser can't show WebGL 2, so the 3D view is off.";else start();
+function start(){
+  const s=atob(SCENE),by=new Uint8Array(s.length);for(let i=0;i<s.length;i++)by[i]=s.charCodeAt(i);const{n,h,T}=texture(by.buffer);
+  const pr=gl.createProgram();for(const[k,src]of[[gl.VERTEX_SHADER,VERT],[gl.FRAGMENT_SHADER,FRAG]]){const o=gl.createShader(k);gl.shaderSource(o,src);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS)){hud.textContent="Shader error: "+gl.getShaderInfoLog(o);return}gl.attachShader(pr,o)}
+  gl.linkProgram(pr);gl.useProgram(pr);const U=k=>gl.getUniformLocation(pr,k),u=Object.fromEntries(["R","t","focal","centre","size","blob","solid","data"].map(k=>[k,U(k)]));
+  gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA32F,3072,h,0,gl.RGBA,gl.FLOAT,T);for(const k of[gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,gl.NEAREST);
+  const quad=gl.createBuffer(),ids=gl.createBuffer(),ac=gl.getAttribLocation(pr,"corner"),ai=gl.getAttribLocation(pr,"id");
+  gl.bindBuffer(gl.ARRAY_BUFFER,quad);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);gl.enableVertexAttribArray(ac);gl.vertexAttribPointer(ac,2,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ARRAY_BUFFER,ids);gl.enableVertexAttribArray(ai);gl.vertexAttribIPointer(ai,1,gl.UNSIGNED_INT,0,0);gl.vertexAttribDivisor(ai,1);
+  gl.disable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.clearColor(0,0,0,1);
+  // Counting sort by depth, far to near.
+  const key=new Uint16Array(n),cnt=new Uint32Array(65537),ord=new Uint32Array(n);
+  function sort(R,t,m){let lo=1e9,hi=-1e9;const z=new Float32Array(m);for(let i=0;i<m;i++){const o=i*12,v=z[i]=R[6]*T[o]+R[7]*T[o+1]+R[8]*T[o+2]+t[2];if(v<lo)lo=v;if(v>hi)hi=v}const k=65535/(hi-lo||1);cnt.fill(0);for(let i=0;i<m;i++)cnt[(key[i]=(hi-z[i])*k)+1]++;for(let i=0;i<65536;i++)cnt[i+1]+=cnt[i];for(let i=0;i<m;i++)ord[cnt[key[i]]++]=i}
+  const C=CAMS.map(c=>({R:c.R,t:c.t,p:[0,1,2].map(j=>-(c.R[j]*c.t[0]+c.R[3+j]*c.t[1]+c.R[6+j]*c.t[2]))}));
+  let st={yaw:0,pitch:.25,dist:3,path:!matchMedia("(prefers-reduced-motion: reduce)").matches,solid:false},time=C.length*.3;$("path").ariaPressed=st.path;
+  const setFrom=p=>{const d=Math.hypot(...p);st.dist=d;st.yaw=Math.atan2(p[0],-p[2]);st.pitch=Math.asin(-p[1]/d)};
+  const look=p=>{const n3=a=>{const l=Math.hypot(...a);return a.map(v=>v/l)},cr=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],z=n3(p.map(v=>-v)),x=n3(cr([0,1,0],z)),y=cr(z,x),R=[...x,...y,...z];return{R,t:[0,1,2].map(i=>-(R[3*i]*p[0]+R[3*i+1]*p[1]+R[3*i+2]*p[2]))}};
+  const orbit=()=>[st.dist*Math.sin(st.yaw)*Math.cos(st.pitch),-st.dist*Math.sin(st.pitch),-st.dist*Math.cos(st.yaw)*Math.cos(st.pitch)];
+  const along=t=>{const L=C.length-1,s=L-Math.abs(t%(2*L)-L),i=Math.min(L-1,s|0),f=s-i,w=f*f*(3-2*f);return C[i].p.map((v,k)=>v+(C[i+1].p[k]-v)*w)};
+  setFrom(along(time));
+  let dirty=true,last=0,fps=0,m=n;
+  function frame(now){requestAnimationFrame(frame);const dt=Math.min(50,now-last);last=now;if(st.path){time+=dt/220;setFrom(along(time));dirty=true}if(!dirty)return;dirty=false;
+    const k=Math.min(devicePixelRatio||1,1.5),W=Math.round(cv.clientWidth*k),H=Math.round(cv.clientHeight*k);if(cv.width!=W||cv.height!=H){cv.width=W;cv.height=H}
+    const v=look(orbit());sort(v.R,v.t,m);gl.bindBuffer(gl.ARRAY_BUFFER,ids);gl.bufferData(gl.ARRAY_BUFFER,ord.subarray(0,m),gl.DYNAMIC_DRAW);
+    const f=CAMS[0].f*Math.max(W,H*CAMS[0].aspect);gl.viewport(0,0,W,H);gl.clear(gl.COLOR_BUFFER_BIT);gl.uniformMatrix3fv(u.R,true,v.R);gl.uniform3fv(u.t,v.t);gl.uniform2f(u.focal,f,f);gl.uniform2f(u.centre,W/2,H/2);gl.uniform2f(u.size,W,H);gl.uniform1f(u.blob,st.solid?.4:1);gl.uniform1f(u.solid,st.solid?1:0);gl.uniform1i(u.data,0);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,m);fps=fps*.95+(dt?1e3/dt:60)*.05;hud.textContent=st.path?m.toLocaleString("en")+" splats, "+Math.round(fps)+" frames per second":m.toLocaleString("en")+" splats"}
+  requestAnimationFrame(frame);
+  const manual=()=>{st.path=false;$("path").ariaPressed=false;dirty=true},clamp=()=>{st.pitch=Math.min(1.35,Math.max(-.05,st.pitch));st.dist=Math.min(6,Math.max(.7,st.dist))};
+  const pt=new Map();cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);pt.set(e.pointerId,[e.clientX,e.clientY]);manual()};cv.onpointerup=cv.onpointercancel=e=>pt.delete(e.pointerId);
+  cv.onpointermove=e=>{const a=pt.get(e.pointerId);if(!a)return;const b=[e.clientX,e.clientY];if(pt.size==1){st.yaw+=(b[0]-a[0])*.006;st.pitch+=(b[1]-a[1])*.006}else{const o=[...pt].find(([i])=>i!=e.pointerId)[1];st.dist*=Math.hypot(a[0]-o[0],a[1]-o[1])/Math.max(1,Math.hypot(b[0]-o[0],b[1]-o[1]))}pt.set(e.pointerId,b);clamp();dirty=true};
+  cv.addEventListener("wheel",e=>{e.preventDefault();manual();st.dist*=Math.exp(e.deltaY*.001);clamp()},{passive:false});
+  cv.onkeydown=e=>{const d={ArrowLeft:[.06,0,1],ArrowRight:[-.06,0,1],ArrowUp:[0,.05,1],ArrowDown:[0,-.05,1],"+":[0,0,.93],"=":[0,0,.93],"-":[0,0,1.07]}[e.key];if(d){e.preventDefault();manual();st.yaw+=d[0];st.pitch+=d[1];st.dist*=d[2];clamp()}};
+  $("path").onclick=()=>{st.path=!st.path;$("path").ariaPressed=st.path;dirty=true};$("solid").onclick=()=>{st.solid=!st.solid;$("solid").ariaPressed=st.solid;dirty=true};
+  const num=()=>{m=Math.max(50,Math.round(n*($("num").value/100)**2));$("nn").textContent=m.toLocaleString("en");dirty=true};$("num").oninput=num;num();
+  const ro=new ResizeObserver(()=>dirty=true);ro.observe(cv);
+}
+}</script></body></html>

@@ -1,0 +1,120 @@
+{
+ "sfm": {
+  "frames": 60,
+  "placed": 60,
+  "points": 6728,
+  "seconds": 64.5
+ },
+ "poses": {
+  "position_error": 0.0018,
+  "path_length": 7.23,
+  "rotation_error_deg": 0.069,
+  "focal_error_pct": 0.33
+ },
+ "nearest_photo": {
+  "psnr": 20.71
+ },
+ "start": {
+  "psnr": 8.32,
+  "ssim": 0.2576
+ },
+ "fixed_cloud": {
+  "psnr": 36.34,
+  "ssim": 0.9735,
+  "splats": 6728
+ },
+ "held_out": {
+  "psnr": 39.8,
+  "ssim": 0.9873
+ },
+ "trained_views": {
+  "psnr": 40.31,
+  "ssim": 0.9878
+ },
+ "splats": 29989,
+ "image": [
+  320,
+  240
+ ],
+ "render_ms": 10.9,
+ "history": [
+  {
+   "step": 1,
+   "loss": 0.3994,
+   "splats": 6728,
+   "seconds": 0.0
+  },
+  {
+   "step": 250,
+   "loss": 0.0625,
+   "splats": 8096,
+   "seconds": 5.4
+  },
+  {
+   "step": 500,
+   "loss": 0.024,
+   "splats": 16444,
+   "seconds": 12.7
+  },
+  {
+   "step": 750,
+   "loss": 0.0184,
+   "splats": 22648,
+   "seconds": 22.1
+  },
+  {
+   "step": 1000,
+   "loss": 0.0131,
+   "splats": 29250,
+   "seconds": 32.1
+  },
+  {
+   "step": 1250,
+   "loss": 0.0097,
+   "splats": 29973,
+   "seconds": 42.1
+  },
+  {
+   "step": 1500,
+   "loss": 0.0102,
+   "splats": 29980,
+   "seconds": 52.6
+  },
+  {
+   "step": 1750,
+   "loss": 0.008,
+   "splats": 29980,
+   "seconds": 64.1
+  },
+  {
+   "step": 2000,
+   "loss": 0.0076,
+   "splats": 29989,
+   "seconds": 75.4
+  },
+  {
+   "step": 2250,
+   "loss": 0.0077,
+   "splats": 29989,
+   "seconds": 87.6
+  },
+  {
+   "step": 2500,
+   "loss": 0.0068,
+   "splats": 29989,
+   "seconds": 100.0
+  },
+  {
+   "step": 2750,
+   "loss": 0.0089,
+   "splats": 29989,
+   "seconds": 111.7
+  },
+  {
+   "step": 3000,
+   "loss": 0.0067,
+   "splats": 29989,
+   "seconds": 123.6
+  }
+ ]
+}
