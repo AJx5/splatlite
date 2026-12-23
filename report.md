@@ -68,4 +68,4 @@ The full splatting pipeline fits in a few hundred lines and trains in minutes on
 
 ## GitHub Repository
 
-Not pushed yet. Planned: github.com/AJx5/splatlite
+https://github.com/AJx5/splatlite
